@@ -24,11 +24,16 @@ static volatile int hours = 18, minutes = 30, seconds = 0;
 
 float calculateLux(int pin) {
     int raw = analogRead(pin);
+    if (raw <= 0) raw = 1;
+    if (raw >= MAX_ADC_READING) raw = MAX_ADC_READING - 1;
     float v = (float)raw / MAX_ADC_READING * ADC_REF_VOLTAGE;
     if (v <= 0.0) return 999.0;
     float ldrV = ADC_REF_VOLTAGE - v;
     float r = (ldrV / v) * REF_RESISTANCE;
-    return LUX_CALC_SCALAR * pow(r, LUX_CALC_EXPONENT);
+    float lux = LUX_CALC_SCALAR * pow(r, LUX_CALC_EXPONENT);
+    if (lux < 1.0) return 1.0;
+    if (lux > 999.0) return 999.0;
+    return lux;
 }
 
 /* =========================================================
@@ -72,7 +77,7 @@ TASK(ControlTask) {
     digitalWrite(LIGHT_EAST, n ? HIGH : LOW);
 
     if (s) { westServo.write(SERVO_180); eastServo.write(SERVO_180); }
-    else { westServo.write(SERVO_0); westServo.write(SERVO_0); }
+    else { westServo.write(SERVO_0); eastServo.write(SERVO_0); }
     TerminateTask();
 }
 
@@ -81,7 +86,7 @@ TASK(DisplayTask) {
     seconds++;
     if (seconds >= 60) { seconds = 0; minutes++; if (minutes >= 60) { minutes = 0; hours++; if (hours >= 24) hours = 0; } }
 
-    isClockNight = ((hours > 18 || (hours == 18 && minutes >= 30)) || (hours < 7) || (hours == 7 && minutes <= 30));
+    isClockNight = ((hours > 18 || (hours == 18 && minutes >= 30)) || (hours < 7) || (hours == 7 && minutes < 30));
 
     float dw = westLuxGlobal, de = eastLuxGlobal, da = averageLux;
     bool n = isNight, s = isShadeExpanded, p = systemPaused;
@@ -89,8 +94,9 @@ TASK(DisplayTask) {
 
     /* Line 0: Multi-Lux */
     lcd.setCursor(0, 0);
-    lcd.print("LUX:"); lcd.print((int)dw); lcd.print("W ");
-    lcd.print((int)da); lcd.print("A "); lcd.print((int)de); lcd.print("E  ");
+    char buf[21];
+    sprintf(buf, "LUX:%-3dW %-3dA %-3dE ", (int)dw, (int)da, (int)de);
+    lcd.print(buf);
 
     /* Line 1: Shade */
     lcd.setCursor(0, 1);
