@@ -1,0 +1,134 @@
+CPU mySystem {
+
+  OS myOs {
+    EE_OPT = "OS_EE_APPL_BUILD_DEBUG";
+    EE_OPT = "OS_EE_BUILD_DEBUG";
+
+    STARTUPHOOK = TRUE;
+    USERESSCHEDULER = TRUE;
+
+    CPU_DATA = AVR8 {
+      MULTI_STACK = TRUE;
+      IDLEHOOK = TRUE {
+        HOOKNAME = "idle_hook";
+      };
+    };
+
+    MCU_DATA = MEGA {
+      MODEL = MEGA_328p;
+    };
+
+    LIB = ARDUINO {
+      SDK_BOARD = UNO;
+      VARIANT = CC {
+        VERSION = "1.8.15";
+      };
+      STAND_ALONE = TRUE;
+    };
+
+    /* Use ECC1 for better flexibility */
+    KERNEL_TYPE = OSEK {
+      CLASS = ECC1;
+    };
+  };
+
+  APPMODE OSDEFAULTAPPMODE {};
+
+  APPDATA myApp {
+    APP_SRC  = "code.cpp";
+    APP_SRC  = "task.cpp";
+    APP_SRC  = "debug.cpp";
+    APP_SRC  = "ServoTimer2.cpp";
+    APP_SRC  = "LiquidCrystal.cpp";
+  };
+
+  /* ===================== TIMER ===================== */
+  COUNTER SystemTimer {
+    MINCYCLE = 1;
+    MAXALLOWEDVALUE = 65535;
+    TICKSPERBASE = 1;
+    TYPE = HARDWARE {
+      DEVICE = "TIMER1_COMPA";
+      SYSTEM_TIMER = TRUE;
+    };
+    SECONDSPERTICK = 0.001; /* Fixes Eclipse generator bug */
+  };
+
+  /* ===================== ALARMS (STAGGERED) ===================== */
+
+  /* Detect Light every 500ms */
+  ALARM AlarmDetect {
+    COUNTER = SystemTimer;
+    ACTION = ACTIVATETASK { TASK = DetectTask; };
+    AUTOSTART = TRUE {
+      ALARMTIME = 10;
+      CYCLETIME = 500;
+      APPMODE = OSDEFAULTAPPMODE;
+    };
+  };
+
+  /* Control Logic every 500ms */
+  ALARM AlarmControl {
+    COUNTER = SystemTimer;
+    ACTION = ACTIVATETASK { TASK = ControlTask; };
+    AUTOSTART = TRUE {
+      ALARMTIME = 50;
+      CYCLETIME = 500;
+      APPMODE = OSDEFAULTAPPMODE;
+    };
+  };
+
+  /* Display every 1000ms */
+  ALARM AlarmDisplay {
+    COUNTER = SystemTimer;
+    ACTION = ACTIVATETASK { TASK = DisplayTask; };
+    AUTOSTART = TRUE {
+      ALARMTIME = 100;
+      CYCLETIME = 1000;
+      APPMODE = OSDEFAULTAPPMODE;
+    };
+  };
+
+  /* ===================== RESOURCE ===================== */
+
+  RESOURCE SystemData {
+    RESOURCEPROPERTY = STANDARD;
+  };
+
+  /* ===================== ISR ===================== */
+
+  ISR ButtonISR {
+    CATEGORY = 2;
+    SOURCE = "INT0_vect";
+  };
+
+  /* ===================== TASKS ===================== */
+
+  TASK DetectTask {
+    PRIORITY = 2;
+    SCHEDULE = FULL;
+    AUTOSTART = FALSE;
+    STACK = SHARED;
+    ACTIVATION = 1;
+    RESOURCE = SystemData;
+  };
+
+  TASK ControlTask {
+    PRIORITY = 3;     /* Highest priority */
+    SCHEDULE = FULL;
+    AUTOSTART = FALSE;
+    STACK = SHARED;
+    ACTIVATION = 1;
+    RESOURCE = SystemData;
+  };
+
+  TASK DisplayTask {
+    PRIORITY = 1;     /* Lowest priority */
+    SCHEDULE = FULL;
+    AUTOSTART = FALSE;
+    STACK = SHARED;
+    ACTIVATION = 1;
+    RESOURCE = SystemData;
+  };
+
+};
